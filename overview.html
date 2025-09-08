@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RTA Performance — Landing (2018–2024)</title>
+  <style>
+    /* ===== Light Theme ===== */
+    :root{
+      --bg:#ffffff;              /* page */
+      --canvas:#f5f7fb;          /* subtle section bg */
+      --card:#f3f4f6;            /* cards */
+      --panel:#ffffff;           /* modal/panels */
+      --ink:#111827;             /* text */
+      --muted:#6b7280;           /* subtext */
+      --line:#e5e7eb;            /* borders */
+      --rta:#d71920;             /* RTA red */
+      --ok:#16a34a;              /* Achieved */
+      --over:#2563eb;            /* Over */
+      --under:#dc2626;           /* Under */
+      --chip:#eef2f7;            /* light chip */
+      --green:#16a34a; --red:#dc2626;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:
+        radial-gradient(800px 600px at 12% -10%, #f0f3fa, transparent),
+        radial-gradient(900px 700px at 100% 110%, #f0f3fa, transparent),
+        var(--bg);
+      color:var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      overflow:auto;
+    }
+    .wrap{ max-width:1200px; margin:0 auto; padding:16px 18px 24px; min-height:100vh; display:flex; flex-direction:column; gap:14px; }
+
+    /* ===== Header ===== */
+    .header{
+      display:flex; align-items:center; gap:16px; padding:12px 14px;
+      border:1px solid var(--line); border-radius:16px;
+      background:linear-gradient(180deg, #fff, #fafbff);
+      box-shadow: 0 6px 26px rgba(17,24,39,.06);
+    }
+    .header img{ height:44px; width:auto; object-fit:contain; }
+    .title{ font-weight:800; font-size:20px; letter-spacing:.4px; }
+    .subtitle{ color:var(--muted); font-size:12px; }
+    .spacer{ flex:1; }
+
+    .year-select{ display:flex; align-items:center; gap:8px; }
+    .year-select label{ color:var(--muted); font-size:12px; }
+    .select{
+      appearance:none; -webkit-appearance:none; -moz-appearance:none;
+      padding:8px 30px 8px 12px; border-radius:999px;
+      border:1px solid var(--line);
+      background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>') no-repeat right 10px center;
+      color:#111827; font-weight:700; letter-spacing:.3px; cursor:pointer;
+    }
+
+    /* ===== Buttons ===== */
+    .btn{
+      background:linear-gradient(180deg, #fff, #fafbff);
+      border:1px solid var(--line); color:var(--ink);
+      text-decoration:none; text-align:center;
+      padding:9px 12px; border-radius:12px; font-weight:700; font-size:13px; letter-spacing:.2px;
+      display:inline-flex; align-items:center; justify-content:center; gap:10px;
+      transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+      box-shadow: 0 6px 20px rgba(17,24,39,.06);
+      cursor: pointer;
+    }
+    .btn:hover{ transform: translateY(-1px); border-color:#d1d5db; }
+    .btn:active{ transform: translateY(0); }
+    .btn.rta{ border-color:#f3c7cb; background:linear-gradient(180deg, #fff, #ffecee); }
+
+    .tiny{ font-size:11.5px; padding:7px 10px; }
+
+    /* ===== Content Areas ===== */
+    .content{ display:grid; grid-template-rows: auto auto 1fr; gap:12px; }
+
+    /* Sections */
+    .section{ display:flex; align-items:center; justify-content:space-between; }
+    .section h3{ margin:0; font-size:16px; letter-spacing:.3px; }
+    .section .sub{ color:var(--muted); font-size:12px; }
+
+    /* ===== Summary TABLE (replaces paragraph) ===== */
+    .summary-panel{
+      border:1px solid var(--line); border-radius:16px; padding:12px;
+      background:linear-gradient(180deg, #fff, #fafbff);
+      box-shadow: 0 6px 26px rgba(17,24,39,.05);
+    }
+    .summary-title{ font-weight:800; margin:0 0 8px; }
+    .summary-table{ width:100%; border-collapse:collapse; font-size:13px; }
+    .summary-table th, .summary-table td{
+      padding:10px 12px; border-top:1px solid var(--line); vertical-align:top;
+    }
+    .summary-table thead th{
+      color:#374151; background:#f9fafb; border-top:none; text-align:left; font-size:12px; letter-spacing:.2px;
+    }
+    .tag{ display:inline-block; padding:2px 8px; border-radius:999px; background:var(--chip); border:1px solid var(--line); font-weight:700; font-size:12px; color:#1f2937; margin:2px 6px 2px 0; }
+
+    /* Organizations grid */
+    .grid{ display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:14px; }
+
+    .card{
+      background:var(--card);
+      border:1px solid var(--line); border-radius:16px; padding:14px; position:relative; overflow:hidden;
+      box-shadow: 0 6px 20px rgba(17,24,39,.06);
+    }
+    .card::before{ content:""; position:absolute; inset:0; pointer-events:none; background:
+      radial-gradient(600px 80px at 50% 0, rgba(215,25,32,.10), transparent); }
+    .org{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:8px; }
+    .org-name{ font-weight:800; letter-spacing:.3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .org-meta{ display:flex; gap:10px; align-items:center; }
+    .org-score{ font-size:12px; color:#374151; }
+    .yoy{ font-size:12px; font-weight:800; }
+    .yoy.up{ color:var(--green);} .yoy.down{ color:var(--red);} .yoy.zero{ color:#6b7280;} 
+
+    .chips{ display:flex; gap:8px; flex-wrap:wrap; }
+    .chip{ background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 10px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+    .dot{ width:8px; height:8px; border-radius:999px; display:inline-block; }
+    .dot.under{ background:var(--under);} .dot.ok{ background:var(--ok);} .dot.over{ background:var(--over);} 
+
+    .progress{ margin-top:10px; height:8px; background:#e5e7eb; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+    .bar{ height:100%; background: linear-gradient(90deg, #22c55e, #60a5fa); width:0%; transition: width .6s ease; }
+
+    .card-actions{ margin-top:12px; height:34px; display:flex; justify-content:flex-end; align-items:center; }
+
+    /* ===== Modal Deep Dive (light) ===== */
+    .modal-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:20px; z-index:999; }
+    .modal{
+      width:min(1040px, 96vw); max-height:90vh; overflow:auto;
+      border:1px solid var(--line); border-radius:16px; background:var(--panel);
+      box-shadow: 0 20px 60px rgba(0,0,0,.25); position:relative;
+    }
+    .modal-head{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); position:sticky; top:0; background:inherit; backdrop-filter: blur(2px); }
+    .m-title{ font-size:16px; font-weight:800; letter-spacing:.3px; }
+    .m-sub{ color:var(--muted); font-size:12px; }
+    .close{ margin-left:auto; background:#fff; border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:6px 10px; cursor:pointer; }
+
+    .m-body{ padding:14px; display:grid; gap:12px; }
+    .panel{ border:1px solid var(--line); border-radius:14px; padding:12px; background:#f9fafb; }
+    .panel h4{ margin:0 0 8px; font-size:14px; }
+
+    .stacked{ height:16px; border:1px solid var(--line); border-radius:999px; overflow:hidden; display:flex; }
+    .seg{ height:100%; }
+    .seg.under{ background: linear-gradient(90deg, #fca5a5, #ef4444); }
+    .seg.ok{ background: linear-gradient(90deg, #86efac, #22c55e); }
+    .seg.over{ background: linear-gradient(90deg, #93c5fd, #2563eb); }
+    .legend{ display:flex; gap:10px; align-items:center; margin-top:8px; }
+
+    .heat{ width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
+    .heat th, .heat td{ padding:6px 8px; border-bottom:1px solid #e5e7eb; text-align:center; }
+    .heat th{ text-align:left; color:#374151; background:#f9fafb; }
+
+    .tbl{ width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
+    .tbl th, .tbl td{ padding:8px 10px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+    .status-chip{ display:inline-flex; gap:6px; align-items:center; padding:4px 8px; border-radius:999px; border:1px solid var(--line); background:#fff; font-weight:700; }
+
+    .ellipsis{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient: vertical; overflow:hidden; }
+
+    /* Responsive */
+    @media (max-width: 1100px){ .grid{ grid-template-columns: repeat(3, 1fr);} }
+    @media (max-width: 800px){ .grid{ grid-template-columns: repeat(2, 1fr);} }
+    @media (max-width: 540px){ .grid{ grid-template-columns: 1fr;} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- ===== Header ===== -->
+    <div class="header">
+      <img src="https://upload.wikimedia.org/wikipedia/en/d/dd/RTA_Dubai_logo.png" alt="RTA Dubai"/>
+      <div>
+        <div class="title">RTA Performance Landing</div>
+        <div class="subtitle">Organizations & Summary — 2018–2024</div>
+      </div>
+      <span class="spacer"></span>
+      <div class="year-select">
+        <label for="yearSel">Year</label>
+        <select id="yearSel" class="select"></select>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- ===== Summary (executive) ===== -->
+      <div class="section"><h3>Summary</h3><div class="sub">Executive overview for the selected year</div></div>
+      <div class="summary-panel">
+        <h4 class="summary-title" id="sumTitle">Summary</h4>
+        <table class="summary-table" id="summaryTable">
+          <thead>
+            <tr>
+              <th style="width:22%">Category</th>
+              <th>Details</th>
+              <th style="width:22%">Value</th>
+            </tr>
+          </thead>
+          <tbody><!-- filled by JS --></tbody>
+        </table>
+      </div>
+
+      <!-- ===== Organization Cards ===== -->
+      <div class="org-block">
+        <div class="section">
+          <h3>Organizations</h3>
+          <div class="sub">Chips show counts for the selected year • YoY compares prior year → selected year</div>
+        </div>
+        <div id="orgGrid" class="grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Modal Deep Dive ===== -->
+  <div id="orgModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="m-title" id="mTitle">Organization — Year</div>
+          <div class="m-sub" id="mSub">Deep dive: KPI status mix, Parent KPI heatmap, and KPI details with causes & actions</div>
+        </div>
+        <button class="close" id="mClose">Close ×</button>
+      </div>
+      <div class="m-body" id="mBody"><!-- dynamic --></div>
+    </div>
+  </div>
+
+  <script>
+    /* ========================= Utilities ========================= */
+    function findIdx(columns, names){
+      const map = {};
+      columns.forEach((c,i)=>{
+        const label = (typeof c === 'object' && c.label) ? c.label : (c||'');
+        map[label.trim().toLowerCase()] = i;
+      });
+      for(const n of names){
+        const k = n.trim().toLowerCase();
+        if(map.hasOwnProperty(k)) return map[k];
+      }
+      return -1;
+    }
+    function normStatus(v){
+      if(v===null || v===undefined) return '';
+      const s = String(v).trim().toLowerCase();
+      if(s==='achieved') return 'Achieved';
+      if(s==='overachieved' || s==='over achieved' || s==='over-achieved') return 'Overachieved';
+      if(s==='underachieved' || s==='under achieved' || s==='under-achieved') return 'Underachieved';
+      return v;
+    }
+    function pct(n){ return (Math.round(n*1000)/10).toFixed(1) + '%'; }
+    function arrow(val, hasPrev){ if(!hasPrev || !isFinite(val)) return '—'; if(val>0) return `▲ ${val.toFixed(1)}%`; if(val<0) return `▼ ${Math.abs(val).toFixed(1)}%`; return `${val.toFixed(1)}%`; }
+    function escapeHtml(str){ return String(str).replace(/[&<>\"]/g, s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[s])); }
+    function avg(nums){ if(!nums.length) return 0; return nums.reduce((a,b)=>a+b,0)/nums.length; }
+
+    function uniqueKey(row, idx){
+      const uid = idx.uidIdx!==-1 ? row[idx.uidIdx] : undefined;
+      if(uid!==undefined && uid!==null && String(uid).trim()!=='') return String(uid);
+      const org = idx.orgIdx!==-1 ? String(row[idx.orgIdx]) : '—';
+      const kpi = idx.kpiNameIdx!==-1 ? String(row[idx.kpiNameIdx]) : '—';
+      return org + '::' + kpi;
+    }
+
+    /* ========================= Index helpers ========================= */
+    function buildIndexes(payload){
+      const cols = payload.columns || [];
+      return {
+        orgIdx: findIdx(cols,["Organization","Agency"]),
+        achStatIdx: findIdx(cols,["Achievements","Achivements","KPI_Status"]),
+        uidIdx: findIdx(cols,["Unique identifier","Unique Identifier"]),
+        kpiIdx: findIdx(cols,["Unique identifier","Unique Identifier","KPI","Kpi"]),
+        kpiNameIdx: findIdx(cols,["KPI","Kpi","Unique identifier","Unique Identifier"]),
+        pkpiIdx: findIdx(cols,["Parent KPI","ParentKPI","Parent kpi"]),
+        achPctIdx: findIdx(cols,["Achivement %","Achievement %","Achiv %","Achievement%","Ach %"]),
+        yearIdx: findIdx(cols,["Period_Year","Year","Period"]),
+        causIdx: findIdx(cols,["Causality","Cause","Root Cause"]),
+        corrIdx: findIdx(cols,["Corrective Actions","Actions","Recommendation"])
+      };
+    }
+
+    function distinctYears(rows, yearIdx){
+      const set = new Set();
+      rows.forEach(r=>{ if(yearIdx!==-1 && r[yearIdx]!==undefined && r[yearIdx]!==null) set.add(Number(r[yearIdx])); });
+      const arr = Array.from(set).sort((a,b)=>b-a);
+      return arr.length? arr : [2024,2023,2022,2021,2020,2019,2018];
+    }
+
+    /* ========================= Compute for selected year ========================= */
+    function compute(payload, selectedYear){
+      const rows = payload.data || [];
+      const idx = buildIndexes(payload);
+      const years = distinctYears(rows, idx.yearIdx);
+
+      // dropdown
+      const yearSelEl = document.getElementById('yearSel');
+      yearSelEl.innerHTML = '';
+      years.forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; yearSelEl.appendChild(o); });
+      if(!selectedYear){ selectedYear = years[0]; }
+      yearSelEl.value = selectedYear;
+
+      const prevYear = years.includes(Number(selectedYear)-1) ? Number(selectedYear)-1 : null;
+
+      // partitions
+      const rowsCur = rows.filter(r=> idx.yearIdx===-1 || Number(r[idx.yearIdx])===Number(selectedYear));
+      const rowsPrev = prevYear ? rows.filter(r=> Number(r[idx.yearIdx])===Number(prevYear)) : [];
+
+      // Org aggregation
+      const orgMap = new Map();
+      const orgPctCur = new Map(); const orgPctPrev = new Map();
+      const gUnder = new Set(); const gAch = new Set(); const gOver = new Set(); const gAll = new Set();
+
+      rowsCur.forEach(row=>{
+        const org = idx.orgIdx!==-1 ? String(row[idx.orgIdx]) : '—';
+        if(!orgMap.has(org)) orgMap.set(org,{under:new Set(),achieved:new Set(),over:new Set(),all:new Set()});
+        const b = orgMap.get(org);
+
+        const key = uniqueKey(row, idx);
+        b.all.add(key); gAll.add(key);
+
+        const st = normStatus(row[idx.achStatIdx]);
+        if(st==='Underachieved'){ b.under.add(key); gUnder.add(key);} 
+        else if(st==='Achieved'){ b.achieved.add(key); gAch.add(key);} 
+        else if(st==='Overachieved'){ b.over.add(key); gOver.add(key);} 
+
+        const pctv = idx.achPctIdx!==-1 ? Number(row[idx.achPctIdx]) : undefined;
+        if(!isNaN(pctv)){ if(!orgPctCur.has(org)) orgPctCur.set(org,[]); orgPctCur.get(org).push(pctv); }
+      });
+
+      rowsPrev.forEach(row=>{
+        const org = idx.orgIdx!==-1 ? String(row[idx.orgIdx]) : '—';
+        const pctv = idx.achPctIdx!==-1 ? Number(row[idx.achPctIdx]) : undefined;
+        if(!isNaN(pctv)){ if(!orgPctPrev.has(org)) orgPctPrev.set(org,[]); orgPctPrev.get(org).push(pctv); }
+      });
+
+      // YoY per org using avg Achievement %
+      const yoyOrg = new Map();
+      const allOrgs = new Set([...orgMap.keys(), ...orgPctPrev.keys()]);
+      allOrgs.forEach(org=>{
+        const pPrev = avg(orgPctPrev.get(org)||[]);
+        const pCur = avg(orgPctCur.get(org)||[]);
+        let yoy = NaN; let hasPrev = orgPctPrev.has(org) && orgPctPrev.get(org).length>0;
+        if(hasPrev && pPrev!==0){ yoy = ((pCur - pPrev)/pPrev)*100; }
+        yoyOrg.set(org,{yoy, hasPrev});
+      });
+
+      // KPI/Parent KPI averages for summary
+      function avgByKey(arr, keyIdx){
+        const m = new Map();
+        arr.forEach(r=>{
+          const k = keyIdx!==-1 ? String(r[keyIdx]||'—') : '—';
+          const pctv = idx.achPctIdx!==-1 ? Number(r[idx.achPctIdx]) : NaN;
+          if(!isNaN(pctv)){ if(!m.has(k)) m.set(k,[]); m.get(k).push(pctv); }
+        });
+        const out = new Map(); m.forEach((vals,k)=> out.set(k, avg(vals))); return out;
+      }
+      const avgKPI_cur = avgByKey(rowsCur, idx.kpiNameIdx);
+      const avgPKPI_cur = avgByKey(rowsCur, idx.pkpiIdx);
+      const avgKPI_prev = avgByKey(rowsPrev, idx.kpiNameIdx);
+      const avgPKPI_prev = avgByKey(rowsPrev, idx.pkpiIdx);
+
+      const kpiArr = Array.from(avgKPI_cur.entries()).map(([name,avgNow])=>{
+        const pPrev = avgKPI_prev.get(name); let yoy = NaN; let hasPrev = avgKPI_prev.has(name);
+        if(hasPrev && pPrev!==0){ yoy = ((avgNow - pPrev)/pPrev)*100; }
+        return {name, avgNow, yoy, hasPrev};
+      });
+      const pkpiArr = Array.from(avgPKPI_cur.entries()).map(([name,avgNow])=>{
+        const pPrev = avgPKPI_prev.get(name); let yoy = NaN; let hasPrev = avgPKPI_prev.has(name);
+        if(hasPrev && pPrev!==0){ yoy = ((avgNow - pPrev)/pPrev)*100; }
+        return {name, avgNow, yoy, hasPrev};
+      });
+
+      // Org success rates (for movement)
+      const orgSuccPrev = new Map();
+      if(prevYear){
+        const tmp = new Map();
+        rowsPrev.forEach(row=>{
+          const org = idx.orgIdx!==-1 ? String(row[idx.orgIdx]) : '—';
+          if(!tmp.has(org)) tmp.set(org,{under:new Set(),achieved:new Set(),over:new Set(),all:new Set()});
+          const b = tmp.get(org);
+          const key = uniqueKey(row, idx);
+          b.all.add(key);
+          const st = normStatus(row[idx.achStatIdx]);
+          if(st==='Underachieved') b.under.add(key);
+          else if(st==='Achieved') b.achieved.add(key);
+          else if(st==='Overachieved') b.over.add(key);
+        });
+        tmp.forEach((b,org)=>{ const total=b.all.size; const succ = total? (b.achieved.size + b.over.size)/total : NaN; orgSuccPrev.set(org, succ); });
+      }
+
+      let improved=0, worse=0, same=0;
+      if(prevYear){
+        orgMap.forEach((b,org)=>{
+          const total=b.all.size; const succCur = total? (b.achieved.size+b.over.size)/total : NaN;
+          const succPrev = orgSuccPrev.has(org)? orgSuccPrev.get(org) : NaN;
+          if(isFinite(succCur) && isFinite(succPrev)){
+            const diff = succCur - succPrev; if(Math.abs(diff) < 1e-6) same++; else if(diff>0) improved++; else worse++;
+          }
+        });
+      }
+
+      return {idx, years, selectedYear:Number(selectedYear), prevYear, orgMap, yoyOrg, kpiArr, pkpiArr, gUnder, gAch, gOver, gAll, improved, worse, same, rowsCur};
+    }
+
+    /* ========================= Renderers ========================= */
+    function renderOrgCards(model){
+      const {orgMap, yoyOrg, selectedYear} = model;
+      const grid = document.getElementById('orgGrid');
+      grid.innerHTML = '';
+      const orgs = Array.from(orgMap.keys()).sort((a,b)=>a.localeCompare(b));
+
+      orgs.forEach(org=>{
+        const b = orgMap.get(org);
+        const under = b.under.size, ach = b.achieved.size, over = b.over.size, total = b.all.size;
+        const success = total ? (ach+over)/total : 0;
+        const y = yoyOrg.get(org)||{}; const yoy = y.yoy; const hasPrev = y.hasPrev;
+
+        const card = document.createElement('div'); card.className='card';
+        const top = document.createElement('div'); top.className='org';
+        const nm = document.createElement('div'); nm.className='org-name'; nm.textContent = org; top.appendChild(nm);
+        const meta = document.createElement('div'); meta.className='org-meta';
+        const sc = document.createElement('div'); sc.className='org-score'; sc.textContent = `${pct(success)} success`;
+        const yv = document.createElement('div'); yv.className= 'yoy ' + (!hasPrev? 'zero' : (yoy>0? 'up' : (yoy<0? 'down':'zero'))); yv.textContent = arrow(yoy, hasPrev);
+        meta.appendChild(sc); meta.appendChild(yv); top.appendChild(meta); card.appendChild(top);
+
+        const chips = document.createElement('div'); chips.className='chips';
+        const makeChip=(cls,label,val,den)=>{ const c=document.createElement('span'); c.className='chip'; const d=document.createElement('span'); d.className='dot '+cls; c.appendChild(d); c.append(` ${label} `, val,' / ', den); return c; };
+        chips.appendChild(makeChip('under','Under',under,total));
+        chips.appendChild(makeChip('ok','Achieved',ach,total));
+        chips.appendChild(makeChip('over','Over',over,total));
+        card.appendChild(chips);
+
+        const prog = document.createElement('div'); prog.className='progress'; const bar = document.createElement('div'); bar.className='bar'; bar.style.width = (success*100).toFixed(1)+'%'; prog.appendChild(bar); card.appendChild(prog);
+
+        const actions = document.createElement('div'); actions.className='card-actions';
+        const btn = document.createElement('button'); btn.className='btn tiny rta open-org'; btn.textContent='Open Dashboard'; btn.dataset.org = org; btn.dataset.year = selectedYear; actions.appendChild(btn);
+        card.appendChild(actions);
+
+        grid.appendChild(card);
+      });
+    }
+
+    function buildSummaryTable(model){
+      const tb = document.querySelector('#summaryTable tbody');
+      const title = document.getElementById('sumTitle');
+      const year = model.selectedYear; const prev = model.prevYear;
+
+      const under = model.gUnder.size, ach = model.gAch.size, over = model.gOver.size;
+      title.textContent = `Summary for ${year}`;
+
+      // Org success rates
+      const rows = [];
+      model.orgMap.forEach((b,org)=>{ const tot=b.all.size; const succ=tot? (b.achieved.size+b.over.size)/tot : 0; rows.push({org,succ}); });
+      rows.sort((a,b)=> b.succ - a.succ);
+      const maxSucc = rows.length? rows[0].succ : 0; const minSucc = rows.length? rows[rows.length-1].succ : 0;
+      const topOrgs = rows.filter(r=> Math.abs(r.succ - maxSucc) < 1e-9).map(r=>r.org);
+      const lowOrgs = rows.filter(r=> Math.abs(r.succ - minSucc) < 1e-9).map(r=>r.org);
+
+      // KPI & Parent KPI extremes (by avg Achievement %)
+      function pickExtremes(arr){
+        if(!arr.length) return {topNames:[], topVal:NaN, lowNames:[], lowVal:NaN};
+        const sorted=[...arr].sort((a,b)=> b.avgNow - a.avgNow);
+        const topVal = sorted[0].avgNow; const lowVal = sorted[sorted.length-1].avgNow;
+        const topNames = sorted.filter(x=> Math.abs(x.avgNow - topVal) < 1e-9).slice(0,5).map(x=>x.name);
+        const lowNames = sorted.filter(x=> Math.abs(x.avgNow - lowVal) < 1e-9).slice(0,5).map(x=>x.name);
+        return {topNames, topVal, lowNames, lowVal};
+      }
+      const kpiExt = pickExtremes(model.kpiArr);
+      const pkpiExt = pickExtremes(model.pkpiArr);
+
+      // Overall movement vs prev
+      let movement = 'No prior year available.';
+      if(prev){
+        const {improved, worse, same} = model;
+        const trend = improved>worse ? 'Improved' : (worse>improved ? 'Got worse' : 'Stayed the same');
+        movement = `${trend} — Improved: ${improved}, Worse: ${worse}, Same: ${same}`;
+      }
+
+      const tags = a => a.map(x=>`<span class="tag">${x}</span>`).join('');
+
+      tb.innerHTML = `
+        <tr><td>Under / Achieved / Over</td><td>Counts for distinct KPIs</td><td><b>${under}</b> / <b>${ach}</b> / <b>${over}</b></td></tr>
+        <tr><td>Top Organization(s)</td><td>${tags(topOrgs)}</td><td><b>${pct(maxSucc)}</b></td></tr>
+        <tr><td>Bottom Organization(s)</td><td>${tags(lowOrgs)}</td><td><b>${pct(minSucc)}</b></td></tr>
+        <tr><td>Top KPI(s) by Avg %</td><td>${tags(kpiExt.topNames)}</td><td><b>${isFinite(kpiExt.topVal)? kpiExt.topVal.toFixed(1)+'%':'—'}</b></td></tr>
+        <tr><td>Bottom KPI(s) by Avg %</td><td>${tags(kpiExt.lowNames)}</td><td><b>${isFinite(kpiExt.lowVal)? kpiExt.lowVal.toFixed(1)+'%':'—'}</b></td></tr>
+        <tr><td>Top Parent KPI(s)</td><td>${tags(pkpiExt.topNames)}</td><td><b>${isFinite(pkpiExt.topVal)? pkpiExt.topVal.toFixed(1)+'%':'—'}</b></td></tr>
+        <tr><td>Bottom Parent KPI(s)</td><td>${tags(pkpiExt.lowNames)}</td><td><b>${isFinite(pkpiExt.lowVal)? pkpiExt.lowVal.toFixed(1)+'%':'—'}</b></td></tr>
+        <tr><td>Year-over-Year Movement</td><td colspan="2"><b>${movement}</b></td></tr>
+      `;
+    }
+
+    function renderAll(model){
+      renderOrgCards(model);
+      buildSummaryTable(model);
+    }
+
+    /* ========================= Modal (unchanged logic) ========================= */
+   function openOrgModal(org, model){
+  const {selectedYear, idx} = model;
+  const rows = (latestPayload?.data||[]).filter(r=>
+    (idx.orgIdx===-1 || String(r[idx.orgIdx])===String(org)) &&
+    (idx.yearIdx===-1 || Number(r[idx.yearIdx])===Number(selectedYear))
+  );
+
+  const seen = new Set();
+  const counts = {Underachieved:0, Achieved:0, Overachieved:0};
+  const kpiMap = new Map();
+  const statusPriority = {Underachieved:1, Achieved:2, Overachieved:3}; // keep only THIS one
+
+  rows.forEach(row=>{
+    const name = idx.kpiNameIdx!==-1? String(row[idx.kpiNameIdx]||'—') : '—';
+    const key = uniqueKey(row, idx);
+    const st = normStatus(row[idx.achStatIdx]);
+    const parent = idx.pkpiIdx!==-1? String(row[idx.pkpiIdx]||'—') : '—';
+    const pctv = idx.achPctIdx!==-1? Number(row[idx.achPctIdx]) : NaN;
+    const cause = idx.causIdx!==-1? row[idx.causIdx] : '';
+    const act = idx.corrIdx!==-1? row[idx.corrIdx] : '';
+
+    if(!seen.has(key)){ seen.add(key); if(st && counts.hasOwnProperty(st)) counts[st]++; }
+
+    if(!kpiMap.has(key)) kpiMap.set(key,{name, parent, values:[], status:st, statusScore: statusPriority[st]||0, cause:"", action:""});
+    const rec = kpiMap.get(key);
+    if(!isNaN(pctv)) rec.values.push(pctv);
+    if((statusPriority[st]||0) > rec.statusScore){ rec.status = st; rec.statusScore = statusPriority[st]||0; }
+    if(st==='Underachieved' && cause && !rec.cause) rec.cause = String(cause);
+    if(st==='Underachieved' && act && !rec.action) rec.action = String(act);
+    if(!rec.cause && cause) rec.cause = String(cause);
+    if(!rec.action && act) rec.action = String(act);
+  });
+
+  const total = Array.from(kpiMap.keys()).length || 1;
+  const u = counts['Underachieved']||0, a = counts['Achieved']||0, o = counts['Overachieved']||0;
+
+  const parentMap = new Map();
+  kpiMap.forEach(rec=>{
+    if(!parentMap.has(rec.parent)) parentMap.set(rec.parent,{u:0,a:0,o:0,total:0});
+    const p = parentMap.get(rec.parent); p.total++;
+    if(rec.status==='Underachieved') p.u++; else if(rec.status==='Achieved') p.a++; else if(rec.status==='Overachieved') p.o++;
+  });
+
+  document.getElementById('mTitle').textContent = `${org} — ${selectedYear}`;
+  const mBody = document.getElementById('mBody'); mBody.innerHTML = '';
+
+  // Panel 1: Status mix
+  const p1 = document.createElement('div'); p1.className='panel';
+  p1.innerHTML = `<h4>KPI Status Mix</h4>
+    <div class="stacked">
+      <div class="seg under" style="width:${(u/total*100).toFixed(1)}%"></div>
+      <div class="seg ok" style="width:${(a/total*100).toFixed(1)}%"></div>
+      <div class="seg over" style="width:${(o/total*100).toFixed(1)}%"></div>
+    </div>
+    <div class="legend">
+      <span class="chip"><span class="dot under"></span> Under ${u}</span>
+      <span class="chip"><span class="dot ok"></span> Achieved ${a}</span>
+      <span class="chip"><span class="dot over"></span> Over ${o}</span>
+      <span class="chip">Total ${total}</span>
+    </div>`;
+  mBody.appendChild(p1);
+
+  // Panel 2: Parent KPI heatmap
+  const p2 = document.createElement('div'); p2.className='panel';
+  const rowsHeat = Array.from(parentMap.entries()).sort((x,y)=> (y[1].o+y[1].a) - (x[1].o+x[1].a));
+  let heatHTML = `<h4>Parent KPI — Status Heatmap</h4><table class="heat"><thead><tr><th>Parent KPI</th><th>Under</th><th>Achieved</th><th>Over</th></tr></thead><tbody>`;
+  rowsHeat.forEach(([name,v])=>{
+    const cell = (val,cls)=>`<td><span class="chip"><span class="dot ${cls}"></span> ${(val)}</span></td>`;
+    heatHTML += `<tr><th>${name}</th>${cell(v.u,'under')}${cell(v.a,'ok')}${cell(v.o,'over')}</tr>`;
+  });
+  heatHTML += `</tbody></table>`;
+  p2.innerHTML = heatHTML; mBody.appendChild(p2);
+
+  // Panel 3: KPI detail table (use the same statusPriority defined above)
+  const p3 = document.createElement('div'); p3.className='panel';
+  const list = Array.from(kpiMap.values()).map(r=>({
+    name:r.name, parent:r.parent, avgPct: (r.values.length? r.values.reduce((A,B)=>A+B,0)/r.values.length : NaN),
+    status:r.status, cause:r.cause||'', action:r.action||''
+  }));
+  list.sort((x,y)=> (statusPriority[y.status]||0) - (statusPriority[x.status]||0) || (y.avgPct - x.avgPct));
+
+  let tHTML = `<h4>KPI Details — Avg Achievement %, Status & Causes</h4>
+    <table class="tbl"><thead><tr>
+      <th style="width:26%">KPI</th><th style="width:12%">Avg %</th><th style="width:16%">Status</th><th style="width:22%">Parent KPI</th><th>Cause & Actions</th>
+    </tr></thead><tbody>`;
+  list.forEach(r=>{
+    const chip = `<span class="status-chip"><span class="dot ${r.status==='Underachieved'?'under':(r.status==='Overachieved'?'over':'ok')}"></span>${r.status||'—'}</span>`;
+    const cause = r.cause? `<div class="ellipsis"><b>Cause:</b> ${escapeHtml(r.cause)}</div>` : '';
+    const act = r.action? `<div class="ellipsis" style="margin-top:4px;"><b>Action:</b> ${escapeHtml(r.action)}</div>` : '';
+    const ca = (cause||act)? (cause+act) : '—';
+    tHTML += `<tr><td>${r.name}</td><td>${isFinite(r.avgPct)? r.avgPct.toFixed(1)+'%' : '—'}</td><td>${chip}</td><td>${r.parent}</td><td>${ca}</td></tr>`;
+  });
+  tHTML += `</tbody></table>`;
+  p3.innerHTML = tHTML; mBody.appendChild(p3);
+
+  const mb = document.getElementById('orgModal');
+  mb.style.display='flex'; mb.setAttribute('aria-hidden','false');
+}
+
+function closeOrgModal(){
+  const mb = document.getElementById('orgModal');
+  mb.style.display = 'none';
+  mb.setAttribute('aria-hidden','true');
+}
+
+    /* ========================= DDC Listener & interactions ========================= */
+    let latestPayload = null; let latestModel = null;
+    function refresh(selectedYear){ if(!latestPayload) return; latestModel = compute(latestPayload, selectedYear); renderAll(latestModel); }
+
+    function onMessage(evt){
+      const payload = evt.data || {};
+      if(!payload || !Array.isArray(payload.data) || payload.data.length===0){
+        document.getElementById('orgGrid').innerHTML = '<div class="card">No data received. Bind Organization, Achievements, KPI, Parent KPI, Achivement %, Period/Year, Causality & Corrective Actions.</div>';
+        return;
+      }
+      latestPayload = payload; refresh();
+    }
+
+    if(window.addEventListener){ window.addEventListener('message', onMessage, false); }
+    else { window.attachEvent('onmessage', onMessage); }
+
+    document.addEventListener('change', (e)=>{ if(e.target && e.target.id === 'yearSel'){ refresh(Number(e.target.value)); } });
+    document.addEventListener('click', (e)=>{
+      if(e.target && e.target.classList.contains('open-org')){ const org = e.target.dataset.org; if(latestModel) openOrgModal(org, latestModel); }
+      if(e.target && (e.target.id==='mClose' || e.target.id==='orgModal')){ closeOrgModal(); }
+    });
+
+    /* ===== Local test (optional)
+    // window.addEventListener('load',()=>{
+    //   setTimeout(()=>{
+    //     const demo = {
+    //       columns:[{label:'Organization'},{label:'Period_Year'},{label:'Achivements'},{label:'KPI'},{label:'Parent KPI'},{label:'Achivement %'},{label:'Unique identifier'},{label:'Causality'},{label:'Corrective Actions'}],
+    //       data:[
+    //         ['TRA_RFM',2024,'Achieved','Bus availability','Asset Availability',99,'K1','—','—'],
+    //         ['TRA_RFM',2024,'Over Achieved','Maintenance SLA','Maintenance',110,'K2','—','—'],
+    //         ['TRA_RFM',2024,'Under Achieved','On-time departures','Operations',85,'K3','Old fleet breakdowns','Procure new buses; increase PMIs'],
+    //         ['PTA_MSD',2024,'Achieved','Customer satisfaction','Customer',96,'K6','—','—'],
+    //         ['PTA_MSD',2024,'Over Achieved','Incident response','Safety',112,'K7','—','—'],
+    //         ['PTA_MSD',2023,'Under Achieved','Customer satisfaction','Customer',90,'K6','Low sample size','Increase survey size'],
+    //       ]
+    //     };
+    //     window.postMessage(demo,'*');
+    //   }, 400);
+    // });
+    */
+  </script>
+</body>
+</html>
