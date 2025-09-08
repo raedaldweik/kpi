@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>RTA — Time Comparison (2020–2024)</title>
+  <style>
+    /* ===== Light Theme (matches landing) ===== */
+    :root{
+      --bg:#ffffff;              /* page */
+      --canvas:#f5f7fb;          /* subtle section bg */
+      --card:#f3f4f6;            /* cards */
+      --panel:#ffffff;           /* panels */
+      --ink:#111827;             /* text */
+      --muted:#6b7280;           /* subtext */
+      --line:#e5e7eb;            /* borders */
+      --rta:#d71920;
+
+      /* Status palette (per your ask) */
+      --ok:#16a34a;   /* Achieved: nice green */
+      --under:#8b1d2c;/* Underachieved: maroon */
+      --over:#cbd5e1; /* Overachieved: light grey */
+
+      --chip:#eef2f7;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:
+        radial-gradient(800px 600px at 12% -10%, #f0f3fa, transparent),
+        radial-gradient(900px 700px at 100% 110%, #f0f3fa, transparent),
+        var(--bg);
+      color:var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      overflow:auto;
+    }
+    .wrap{max-width:1200px; margin:0 auto; padding:16px 18px 24px; display:flex; flex-direction:column; gap:14px;}
+
+    /* Header */
+    .header{
+      display:flex; align-items:center; gap:16px; padding:12px 14px;
+      border:1px solid var(--line); border-radius:16px;
+      background:linear-gradient(180deg, #fff, #fafbff);
+      box-shadow: 0 6px 26px rgba(17,24,39,.06);
+    }
+    .header img{height:40px; width:auto; object-fit:contain;}
+    .title{font-weight:800; font-size:18px; letter-spacing:.3px;}
+    .subtitle{color:var(--muted); font-size:12px;}
+    .spacer{flex:1}
+
+    /* Controls */
+    .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+    .control{display:flex; gap:6px; align-items:center;}
+    .lbl{color:var(--muted); font-size:12px;}
+    .select{
+      appearance:none; -webkit-appearance:none; -moz-appearance:none;
+      padding:8px 30px 8px 12px; border-radius:10px; border:1px solid var(--line);
+      background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>') no-repeat right 8px center;
+      color:#111827; font-weight:600; cursor:pointer; font-size:12px;
+    }
+    .select.kpi{min-width:260px}
+    .btn{
+      border:1px solid var(--line); background:linear-gradient(180deg, #fff, #fafbff); color:var(--ink);
+      border-radius:10px; padding:8px 12px; font-weight:700; font-size:12px; cursor:pointer;
+      box-shadow: 0 6px 20px rgba(17,24,39,.06);
+    }
+    .btn:hover{ border-color:#d1d5db; }
+
+    /* Range (two-handle slider using two inputs) */
+    .range-wrap{display:flex; align-items:center; gap:8px;}
+    input[type="range"]{ accent-color: var(--rta); }
+
+    /* Panels */
+    .panel{
+      border:1px solid var(--line); border-radius:16px;
+      background:linear-gradient(180deg, #fff, #fafbff);
+      box-shadow: 0 6px 26px rgba(17,24,39,.05);
+      padding:12px;
+    }
+    .section{display:flex; align-items:center; justify-content:space-between; margin-top:2px;}
+    .section h3{margin:0; font-size:16px; letter-spacing:.3px;}
+    .sub{color:var(--muted); font-size:12px;}
+
+    /* Charts */
+    .charts{display:grid; grid-template-columns: 1fr; gap:12px;}
+
+    svg{width:100%; height:auto; display:block}
+    .axis{fill:#6b7280; font-size:10px}
+    .line{fill:none; stroke-width:2}
+    .mini-title{font-size:12px; font-weight:700; fill:#374151}
+
+    /* Heatmap table */
+    .heat{width:100%; border-collapse:collapse; font-size:12px; background:#fff}
+    .heat th, .heat td{padding:6px 8px; border-bottom:1px solid var(--line); text-align:center}
+    .heat th{ text-align:left; color:#374151; background:#f9fafb; }
+
+    /* Underachieved table */
+    .tbl{width:100%; border-collapse:collapse; font-size:12px; background:#fff}
+    .tbl th, .tbl td{padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left}
+    .tbl thead th{background:#f9fafb; color:#374151}
+
+    /* Tooltip */
+    .tooltip{
+      position:fixed; z-index:9999; pointer-events:none;
+      background:#111827; color:#fff; padding:6px 8px; border-radius:8px; font-size:12px;
+      box-shadow: 0 6px 16px rgba(0,0,0,.2);
+      display:none;
+    }
+
+    .dot{width:8px; height:8px; border-radius:999px; display:inline-block;}
+    .dot.under{background:var(--under)} .dot.ok{background:var(--ok)} .dot.over{background:var(--over)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <div class="header">
+      <img src="https://upload.wikimedia.org/wikipedia/en/d/dd/RTA_Dubai_logo.png" alt="RTA Dubai"/>
+      <div>
+        <div class="title">RTA Time Comparison</div>
+        <div class="subtitle" id="subTitle">Trends across Organizations • Parent KPIs • KPIs — 2020–2024</div>
+      </div>
+      <span class="spacer"></span>
+      <div class="controls">
+        <div class="control"><span class="lbl">Organization</span><select id="orgSel" class="select"></select></div>
+        <div class="control"><span class="lbl">Parent KPI</span><select id="pkpiSel" class="select"></select></div>
+        <div class="control"><span class="lbl">KPI</span><select id="kpiSel" class="select kpi"></select></div>
+
+        <!-- Year range slider (two handles) -->
+        <div class="control range-wrap">
+          <span class="lbl">Years</span>
+          <input type="range" id="startYear" min="2020" max="2024" value="2020"/>
+          <input type="range" id="endYear"   min="2020" max="2024" value="2024"/>
+          <span class="lbl" id="rangeLabel">2020–2024</span>
+        </div>
+
+        <button id="resetBtn" class="btn">Reset</button>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts">
+      <!-- A: Status mix over time (unchanged) -->
+      <div class="panel">
+        <div class="section">
+          <h3>Status Mix Over Time</h3>
+          <div class="sub">
+            Distinct KPI counts per year •
+            <b><span class="dot under" style="display:inline-block;vertical-align:middle;margin:0 4px"></span>Under</b> •
+            <b><span class="dot ok" style="display:inline-block;vertical-align:middle;margin:0 4px"></span>Achieved</b> •
+            <b><span class="dot over" style="display:inline-block;vertical-align:middle;margin:0 4px"></span>Over</b>
+          </div>
+        </div>
+        <div id="statusStack"></div>
+      </div>
+
+      <!-- B: Organization Trends (full-width, with hover) -->
+      <div class="panel">
+        <div class="section"><h3>Organization Trends</h3><div class="sub">Success rate by year — top movers</div></div>
+        <div id="orgTrendsWide"></div>
+      </div>
+
+      <!-- C: Parent KPI Heatmap (success rate) -->
+      <div class="panel">
+        <div class="section"><h3>Parent KPI Heatmap</h3><div class="sub">Success Rate (Achieved + Overachieved ÷ Total)</div></div>
+        <div id="pkpiHeat"></div>
+      </div>
+
+      <!-- D: Underachieved KPIs by Year -->
+      <div class="panel">
+        <div class="section"><h3>Underachieved KPIs — by Year</h3><div class="sub">Filtered to current selections & year range</div></div>
+        <div id="underTbl"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tooltip -->
+  <div id="tooltip" class="tooltip"></div>
+
+  <script>
+    /* ========================= Helpers ========================= */
+    function findIdx(columns, names){
+      const map = {};
+      (columns||[]).forEach((c,i)=>{
+        const label = (typeof c==='object' && c.label) ? c.label : (c||'');
+        map[label.trim().toLowerCase()] = i;
+      });
+      for(const n of names){
+        const k = n.trim().toLowerCase();
+        if(Object.prototype.hasOwnProperty.call(map,k)) return map[k];
+      }
+      return -1;
+    }
+    function normStatus(v){
+      if(v==null) return '';
+      const s=String(v).trim().toLowerCase();
+      if(s==='achieved') return 'Achieved';
+      if(s==='over achieved'||s==='over-achieved'||s==='overachieved') return 'Overachieved';
+      if(s==='under achieved'||s==='under-achieved'||s==='underachieved') return 'Underachieved';
+      return v;
+    }
+    function uniq(arr){ return Array.from(new Set(arr)); }
+    function clamp(n,min,max){ return Math.max(min,Math.min(max,n)); }
+
+    /* ========================= Data plumbing ========================= */
+    let latestPayload=null, idx=null;
+    const ALL_YEARS=[2020,2021,2022,2023,2024]; // hard clamp
+    let startYear=2020, endYear=2024;
+
+    function currentYears(){ return ALL_YEARS.filter(y=> y>=startYear && y<=endYear); }
+
+    function indexPayload(payload){
+      idx = {
+        orgIdx : findIdx(payload.columns, ['Organization','Agency']),
+        yearIdx: findIdx(payload.columns, ['Period_Year','Year','Period']),
+        statusIdx: findIdx(payload.columns, ['Achivements','Achievements','KPI_Status']),
+        kpiIdx: findIdx(payload.columns, ['KPI','Kpi']),
+        pkpiIdx: findIdx(payload.columns, ['Parent KPI','ParentKPI','Parent kpi']),
+        pctIdx: findIdx(payload.columns, ['Achievement %','Achivement %','Ach %','Achievement%']),
+        uidIdx: findIdx(payload.columns, ['Unique identifier','Unique Identifier'])
+      };
+    }
+
+    function uniqueKey(row){
+      const uid = idx.uidIdx!==-1 ? row[idx.uidIdx] : '';
+      if(uid!=null && String(uid).trim()!=='') return String(uid);
+      const org = idx.orgIdx!==-1 ? String(row[idx.orgIdx]) : '—';
+      const kpi = idx.kpiIdx!==-1 ? String(row[idx.kpiIdx]) : '—';
+      return org+'::'+kpi;
+    }
+
+    function rowYear(row){
+      if (idx.yearIdx === -1) return NaN;
+      const raw = row[idx.yearIdx];
+      const n = Number(raw);
+      if (!isNaN(n)) return n;
+      const m = String(raw).match(/(20\d{2})/);
+      return m ? Number(m[1]) : NaN;
+    }
+
+    function applyFilters(rows){
+      const org = document.getElementById('orgSel').value;
+      const pkpi = document.getElementById('pkpiSel').value;
+      const kpi = document.getElementById('kpiSel').value;
+      return rows.filter(r=>{
+        const yr = rowYear(r);
+        if(!ALL_YEARS.includes(yr)) return false;
+        if(yr<startYear || yr>endYear) return false;
+        if(org && org!=='__ALL__' && String(r[idx.orgIdx])!==org) return false;
+        if(pkpi && pkpi!=='__ALL__' && String(r[idx.pkpiIdx]||'—')!==pkpi) return false;
+        if(kpi && kpi!=='__ALL__' && String(r[idx.kpiIdx]||'—')!==kpi) return false;
+        return true;
+      });
+    }
+
+    function buildFilters(rows){
+      const orgSel = document.getElementById('orgSel');
+      const pkpiSel = document.getElementById('pkpiSel');
+      const kpiSel  = document.getElementById('kpiSel');
+      const orgs = ['__ALL__', ...uniq(rows.map(r=>String(r[idx.orgIdx]))).sort()];
+      const pkpis = ['__ALL__', ...uniq(rows.map(r=>String(r[idx.pkpiIdx]||'—'))).sort()];
+      const kpis  = ['__ALL__', ...uniq(rows.map(r=>String(r[idx.kpiIdx]||'—'))).sort()];
+      function fill(sel, arr){ sel.innerHTML=''; arr.forEach(v=>{const o=document.createElement('option'); o.value=v; o.textContent=(v==='__ALL__'?'All':v); sel.appendChild(o);}); }
+      fill(orgSel, orgs); fill(pkpiSel, pkpis); fill(kpiSel, kpis);
+    }
+
+    /* ========================= Aggregations (range-aware) ========================= */
+    function distinctKPIKeys(rows){
+      const yrs=currentYears();
+      const byYear = {}; yrs.forEach(y => { byYear[y] = new Map(); });
+      rows.forEach(r=>{
+        const y = rowYear(r);
+        if(!yrs.includes(y)) return;
+        const key = uniqueKey(r);
+        const org  = idx.orgIdx!==-1 ? String(r[idx.orgIdx]||'—') : '—';
+        const kpi  = idx.kpiIdx!==-1 ? String(r[idx.kpiIdx]||'—')   : '—';
+        const pkpi = idx.pkpiIdx!==-1 ? String(r[idx.pkpiIdx]||'—') : '—';
+        if(!byYear[y].has(key)) byYear[y].set(key, {status:null, pctVals:[], org, kpi, pkpi});
+        const rec = byYear[y].get(key);
+        const st  = normStatus(r[idx.statusIdx]);
+        if(st && !rec.status) rec.status = st;
+        const v = Number(r[idx.pctIdx]); if(!isNaN(v)) rec.pctVals.push(v);
+      });
+      return byYear;
+    }
+
+    function statusCounts(byYear){
+      const yrs=currentYears();
+      const out = {};
+      yrs.forEach(y=>{
+        const m = byYear[y] || new Map();
+        let u=0, a=0, o=0, t=0;
+        m.forEach(v=>{ t++; if(v.status==='Underachieved') u++; else if(v.status==='Achieved') a++; else if(v.status==='Overachieved') o++; });
+        out[y] = {u,a,o,t};
+      });
+      return out;
+    }
+
+    function orgSuccessSeries(rows){
+      const yrs=currentYears();
+      const res = new Map(); // org -> {y: {t,a,o}}
+      yrs.forEach(y=>{
+        const rowsY = rows.filter(r=>rowYear(r)===y);
+        rowsY.forEach(r=>{
+          const org = String(r[idx.orgIdx]||'—'); const key = uniqueKey(r);
+          if(!res.has(org)) res.set(org,{});
+          if(!res.get(org)[y]) res.get(org)[y]={t:new Set(),a:new Set(),o:new Set()};
+          const st=normStatus(r[idx.statusIdx]); res.get(org)[y].t.add(key);
+          if(st==='Achieved') res.get(org)[y].a.add(key);
+          if(st==='Overachieved') res.get(org)[y].o.add(key);
+        });
+      });
+      const out=[];
+      res.forEach((obj,org)=>{
+        const series = yrs.map(y=>{
+          const d=obj[y]||{t:new Set(),a:new Set(),o:new Set()};
+          const t=d.t.size; const s=t? (d.a.size+d.o.size)/t : NaN;
+          return {y, s};
+        });
+        out.push({org, series});
+      });
+      return out;
+    }
+
+    // Parent KPI success rate per year
+    function pkpiHeatSuccess(rows){
+      const yrs=currentYears();
+      const map = new Map(); // pkpi -> year -> {t:Set,a:Set,o:Set}
+      rows.forEach(r=>{
+        const y=rowYear(r); if(!yrs.includes(y)) return;
+        const pkpi = String(r[idx.pkpiIdx]||'—');
+        const key = uniqueKey(r);
+        const st=normStatus(r[idx.statusIdx]);
+        if(!map.has(pkpi)) map.set(pkpi, new Map());
+        if(!map.get(pkpi).has(y)) map.get(pkpi).set(y, {t:new Set(),a:new Set(),o:new Set()});
+        const obj = map.get(pkpi).get(y);
+        obj.t.add(key); if(st==='Achieved') obj.a.add(key); if(st==='Overachieved') obj.o.add(key);
+      });
+      const out=[];
+      map.forEach((ymap, pkpi)=>{
+        const row={pkpi};
+        currentYears().forEach(y=>{
+          const d=ymap.get(y)||{t:new Set(),a:new Set(),o:new Set()};
+          const t=d.t.size; const s = t? ((d.a.size+d.o.size)/t)*100 : NaN;
+          row[y] = s;
+        });
+        out.push(row);
+      });
+      return out.sort((a,b)=> (isFinite(b[endYear])?b[endYear]:-1) - (isFinite(a[endYear])?a[endYear]:-1));
+    }
+
+    // Underachieved rows by year (for table)
+    function underachievedRows(rows){
+      const yrs=currentYears();
+      const out=[];
+      rows.forEach(r=>{
+        const y=rowYear(r); if(!yrs.includes(y)) return;
+        const st=normStatus(r[idx.statusIdx]);
+        if(st!=='Underachieved') return;
+        const kpi=String(r[idx.kpiIdx]||'—');
+        const org=String(r[idx.orgIdx]||'—');
+        const pkpi=String(r[idx.pkpiIdx]||'—');
+        const v=Number(r[idx.pctIdx]); // may be NaN
+        out.push({year:y, organization:org, parentKPI:pkpi, kpi, achievement:isNaN(v)? null : v});
+      });
+      // sort year desc, then org, then kpi
+      out.sort((a,b)=> (a.year-b.year) || a.organization.localeCompare(b.organization) || a.kpi.localeCompare(b.kpi));
+      return out;
+    }
+
+    /* ========================= Tooltip helpers ========================= */
+    const tipEl = document.getElementById('tooltip');
+    function showTip(text, x, y){
+      tipEl.textContent=text;
+      tipEl.style.left=(x+12)+'px';
+      tipEl.style.top=(y+12)+'px';
+      tipEl.style.display='block';
+    }
+    function hideTip(){ tipEl.style.display='none'; }
+
+    function attachRectTooltip(rect){
+      rect.addEventListener('mouseenter', (e)=>{
+        showTip(`${e.target.dataset.year} • ${e.target.dataset.cat}: ${e.target.dataset.val} (${e.target.dataset.pct})`, e.clientX, e.clientY);
+      });
+      rect.addEventListener('mousemove', (e)=>{ showTip(tipEl.textContent, e.clientX, e.clientY); });
+      rect.addEventListener('mouseleave', hideTip);
+    }
+
+    function attachCircleTooltip(circle){
+      circle.addEventListener('mouseenter', (e)=>{
+        const ds = e.target.dataset;
+        showTip(`${ds.org} • ${ds.year}: ${(Number(ds.s)*100).toFixed(1)}%`, e.clientX, e.clientY);
+      });
+      circle.addEventListener('mousemove', (e)=>{ showTip(tipEl.textContent, e.clientX, e.clientY); });
+      circle.addEventListener('mouseleave', hideTip);
+    }
+
+    /* ========================= Renderers (no libs) ========================= */
+    function renderStatusStack(byYear){
+      const host = document.getElementById('statusStack');
+      host.innerHTML='';
+      const w= host.clientWidth || 1100, h=240, pad=36;
+      const years=currentYears();
+      const maxT = Math.max(...years.map(y=>byYear[y]?.t||0)) || 1;
+      const unit = (w - pad*2) / years.length;
+      const bw = unit * 0.6; // bar width
+      const gap = unit * 0.4;
+
+      const svgNS='http://www.w3.org/2000/svg';
+      const svg=document.createElementNS(svgNS,'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+      years.forEach((y,i)=>{
+        const d=byYear[y]||{u:0,a:0,o:0,t:0}; const x = pad + i*(bw+gap);
+        const H = h-40;
+        const sU = d.u/maxT*H, sA = d.a/maxT*H, sO = d.o/maxT*H;
+        let y0=h-24;
+
+        const r1=document.createElementNS(svgNS,'rect'); r1.setAttribute('x',x); r1.setAttribute('y',y0 - sU); r1.setAttribute('width',bw); r1.setAttribute('height',sU); r1.setAttribute('fill','var(--under)');
+        r1.dataset.year=y; r1.dataset.cat='Under'; r1.dataset.val=d.u; r1.dataset.pct = d.t? ((d.u/d.t*100).toFixed(1)+'%') : '—'; attachRectTooltip(r1);
+        svg.appendChild(r1); y0-=sU;
+
+        const r2=document.createElementNS(svgNS,'rect'); r2.setAttribute('x',x); r2.setAttribute('y',y0 - sA); r2.setAttribute('width',bw); r2.setAttribute('height',sA); r2.setAttribute('fill','var(--ok)');
+        r2.dataset.year=y; r2.dataset.cat='Achieved'; r2.dataset.val=d.a; r2.dataset.pct = d.t? ((d.a/d.t*100).toFixed(1)+'%') : '—'; attachRectTooltip(r2);
+        svg.appendChild(r2); y0-=sA;
+
+        const r3=document.createElementNS(svgNS,'rect'); r3.setAttribute('x',x); r3.setAttribute('y',y0 - sO); r3.setAttribute('width',bw); r3.setAttribute('height',sO); r3.setAttribute('fill','var(--over)');
+        r3.dataset.year=y; r3.dataset.cat='Over'; r3.dataset.val=d.o; r3.dataset.pct = d.t? ((d.o/d.t*100).toFixed(1)+'%') : '—'; attachRectTooltip(r3);
+        svg.appendChild(r3);
+
+        const tx=document.createElementNS(svgNS,'text'); tx.setAttribute('x', x + bw/2); tx.setAttribute('y', h-8); tx.setAttribute('text-anchor','middle'); tx.setAttribute('class','axis'); tx.textContent = y; svg.appendChild(tx);
+      });
+      host.appendChild(svg);
+    }
+
+    // Full-width org trends with hover
+    function renderOrgTrendsWide(series){
+      const host = document.getElementById('orgTrendsWide'); host.innerHTML='';
+      const years=currentYears();
+
+      // pick top movers (absolute change start→end)
+      const scored = series.map(s=>{
+        const a = s.series.find(d=>d.y===startYear)?.s;
+        const b = s.series.find(d=>d.y===endYear)?.s;
+        const delta = (isFinite(a)&&isFinite(b))? (b - a) : NaN;
+        return {...s, delta};
+      }).filter(x=>isFinite(x.delta)).sort((a,b)=> Math.abs(b.delta) - Math.abs(a.delta)).slice(0,12);
+
+      const svgNS='http://www.w3.org/2000/svg';
+      const cols = 3, cellW = 360, cellH = 140, pad=24, gutter=12;
+      const rows = Math.ceil(scored.length / cols);
+      const w = cols*cellW + (cols-1)*gutter, h = rows*cellH + (rows-1)*gutter;
+      const svg=document.createElementNS(svgNS,'svg'); svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+
+      const xs=(y,x0)=> x0 + (years.indexOf(y)) * ((cellW-2*pad)/(years.length-1));
+      const ys=(v,y0)=> (y0 + cellH - 28) - ( (v-0)/(1-0) ) * (cellH-48);
+
+      scored.forEach((s,i)=>{
+        const r = Math.floor(i/cols), c = i%cols;
+        const x0 = c*(cellW+gutter), y0 = r*(cellH+gutter);
+
+        // title
+        const tt=document.createElementNS(svgNS,'text'); tt.setAttribute('x',x0+8); tt.setAttribute('y',y0+16); tt.setAttribute('class','mini-title'); tt.textContent = s.org; svg.appendChild(tt);
+
+        // path
+        let d=''; s.series.forEach((p)=>{ if(!isFinite(p.s) || !years.includes(p.y)) return; const X=xs(p.y,x0+pad), Y=ys(p.s,y0); d += (d===''?'M':' L')+X+' '+Y; });
+        const path=document.createElementNS(svgNS,'path'); path.setAttribute('d',d); path.setAttribute('class','line'); path.setAttribute('stroke','#60a5fa'); svg.appendChild(path);
+
+        // points (hoverable)
+        s.series.forEach(p=>{
+          if(!isFinite(p.s) || !years.includes(p.y)) return;
+          const X=xs(p.y,x0+pad), Y=ys(p.s,y0);
+          const dot=document.createElementNS(svgNS,'circle'); dot.setAttribute('cx',X); dot.setAttribute('cy',Y); dot.setAttribute('r',4);
+          dot.setAttribute('fill','#60a5fa'); dot.setAttribute('stroke','#1f2937'); dot.setAttribute('stroke-width','0.6');
+          dot.dataset.org=s.org; dot.dataset.year=p.y; dot.dataset.s=p.s;
+          attachCircleTooltip(dot);
+          svg.appendChild(dot);
+        });
+
+        // x labels
+        years.forEach(y=>{ const tx=document.createElementNS(svgNS,'text'); tx.setAttribute('x', xs(y,x0+pad)); tx.setAttribute('y', y0+cellH-6); tx.setAttribute('text-anchor','middle'); tx.setAttribute('class','axis'); tx.textContent=y; svg.appendChild(tx); });
+
+        // last value
+        const end = s.series.find(p=>p.y===endYear)?.s;
+        const label=document.createElementNS(svgNS,'text'); label.setAttribute('x', x0+cellW-6); label.setAttribute('y', y0+16); label.setAttribute('text-anchor','end'); label.setAttribute('class','axis'); label.textContent = isFinite(end)? (end*100).toFixed(1)+'%' : '—'; svg.appendChild(label);
+      });
+
+      host.appendChild(svg);
+    }
+
+    function heatColor(successPct){
+      // Map 0% maroon -> 100% green
+      if(!isFinite(successPct)) return '#f3f4f6';
+      const t = clamp(successPct/100, 0, 1);
+      const r = Math.round(139*(1-t) + 22*t);   // 8b -> 16
+      const g = Math.round( 29*(1-t) +163*t);   // 1d -> a3
+      const b = Math.round( 44*(1-t) + 74*t);   // 2c -> 4a
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function renderPKPIHeat(rows){
+      const data = pkpiHeatSuccess(rows);
+      const host = document.getElementById('pkpiHeat');
+      if(!data.length){ host.innerHTML='<div class="sub">No data</div>'; return; }
+      let html = '<table class="heat"><thead><tr><th>Parent KPI</th>';
+      currentYears().forEach(y=> html += `<th>${y}</th>`);
+      html += '</tr></thead><tbody>';
+      data.forEach(r=>{
+        html += `<tr><th>${r.pkpi}</th>`;
+        currentYears().forEach(y=>{
+          const v=r[y];
+          const bg=heatColor(v);
+          const fg = (isFinite(v) && v >= 60) ? '#ffffff' : '#111827';
+          html += `<td title="${isFinite(v)? v.toFixed(1)+'%':'—'}" style="background:${bg}; color:${fg}; font-weight:700">${isFinite(v)? v.toFixed(1)+'%':'—'}</td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table>';
+      host.innerHTML = html;
+    }
+
+    function renderUnderachievedTable(rows){
+      const data = underachievedRows(rows);
+      const host = document.getElementById('underTbl');
+      if(!data.length){ host.innerHTML='<div class="sub">No underachieved KPIs in the selected range.</div>'; return; }
+
+      let html = '<table class="tbl"><thead><tr><th style="width:80px">Year</th><th style="width:180px">Organization</th><th style="width:200px">Parent KPI</th><th>KPI</th><th style="width:120px">Achievement %</th></tr></thead><tbody>';
+      data.forEach(r=>{
+        html += `<tr>
+          <td>${r.year}</td>
+          <td>${r.organization}</td>
+          <td>${r.parentKPI}</td>
+          <td>${r.kpi}</td>
+          <td>${r.achievement==null ? '—' : r.achievement.toFixed(1)+'%'}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      host.innerHTML = html;
+    }
+
+    /* ========================= Main flow ========================= */
+    function renderAll(){
+      if(!latestPayload || !idx) return;
+      const filtered = applyFilters(latestPayload.data||[]);
+      const byYearMaps = distinctKPIKeys(filtered);
+      const byYear = statusCounts(byYearMaps);
+
+      renderStatusStack(byYear);
+      renderOrgTrendsWide( orgSuccessSeries(filtered) );
+      renderPKPIHeat(filtered);
+      renderUnderachievedTable(filtered);
+    }
+
+    function onMessage(evt){
+      const payload = evt.data || {};
+      if(!payload || !Array.isArray(payload.data) || payload.data.length===0){
+        document.body.insertAdjacentHTML('beforeend','<div class="panel">No data received. Bind Organization, Parent KPI, KPI, Period, Achivements, Achievement %.</div>');
+        return;
+      }
+      latestPayload = payload;
+      indexPayload(payload);
+      buildFilters(payload.data||[]);
+      renderAll();
+    }
+
+    // interactions
+    function updateRange(){
+      let a=Number(document.getElementById('startYear').value);
+      let b=Number(document.getElementById('endYear').value);
+      if(a>b){ const t=a; a=b; b=t; }
+      startYear=a; endYear=b;
+      document.getElementById('subTitle').textContent = `Trends across Organizations • Parent KPIs • KPIs — ${startYear}–${endYear}`;
+      document.getElementById('rangeLabel').textContent = `${a}–${b}`;
+      renderAll();
+    }
+    document.getElementById('startYear').addEventListener('input', updateRange);
+    document.getElementById('endYear').addEventListener('input', updateRange);
+
+    document.addEventListener('change', (e)=>{
+      if(e.target && (e.target.id==='orgSel' || e.target.id==='pkpiSel' || e.target.id==='kpiSel')){
+        renderAll();
+      }
+    });
+    document.getElementById('resetBtn').addEventListener('click', ()=>{
+      buildFilters(latestPayload?.data||[]);
+      document.getElementById('startYear').value=2020;
+      document.getElementById('endYear').value=2024;
+      document.getElementById('rangeLabel').textContent='2020–2024';
+      startYear=2020; endYear=2024;
+      renderAll();
+    });
+
+    if(window.addEventListener){ window.addEventListener('message', onMessage, false); }
+    else { window.attachEvent('onmessage', onMessage); }
+
+    /* ===== Local demo (optional)
+    // window.addEventListener('load',()=>{
+    //   setTimeout(()=>{
+    //     const demo={
+    //       columns:[{label:'Organization'},{label:'Parent KPI'},{label:'KPI'},{label:'Period_Year'},{label:'Achivements'},{label:'Achievement %'}],
+    //       data:[
+    //         ['TRA_RFM','Availability','Bus availability',2020,'Under Achieved',88],
+    //         ['TRA_RFM','Availability','Bus availability',2024,'Achieved',101],
+    //         ['PTA_MSD','Safety','Incident response',2020,'Achieved',98],
+    //         ['PTA_MSD','Safety','Incident response',2024,'Over Achieved',112],
+    //         ['PTA_MAR','Quality','Cleanliness',2020,'Achieved',97],
+    //         ['PTA_MAR','Quality','Cleanliness',2024,'Over Achieved',105],
+    //         ['RTA','Operations','On-time',2020,'Under Achieved',84],
+    //         ['RTA','Operations','On-time',2024,'Achieved',96],
+    //         ['CAS_BUF','Maintenance','SLA',2020,'Achieved',100],
+    //         ['CAS_BUF','Maintenance','SLA',2024,'Under Achieved',92]
+    //       ]
+    //     };
+    //     window.postMessage(demo,'*');
+    //   },400);
+    // });
+    */
+  </script>
+</body>
+</html>
